@@ -1,0 +1,90 @@
+{
+ "Conowingo": {
+  "lmb": {
+   "rmse": 0.28016337562790744,
+   "rmse_sd": 0.022328591356922597,
+   "medae": 0.15843976043846658,
+   "medae_sd": 0.012587187728921378,
+   "lmb_better_rmse_splits": null
+  },
+  "harm_lowess": {
+   "rmse": 0.2522373058758102,
+   "rmse_sd": 0.02408135475054521,
+   "medae": 0.15924694155968416,
+   "medae_sd": 0.00845412653871429,
+   "lmb_better_rmse_splits": 0
+  },
+  "harm_lowess_robust": {
+   "rmse": 0.2519752770575405,
+   "rmse_sd": 0.024130607918172033,
+   "medae": 0.1549791450484261,
+   "medae_sd": 0.007974340219065615,
+   "lmb_better_rmse_splits": 0
+  },
+  "stl_bin": {
+   "rmse": 0.25478708387437465,
+   "rmse_sd": 0.023459510673263035,
+   "medae": 0.15675999964374043,
+   "medae_sd": 0.010364987396834837,
+   "lmb_better_rmse_splits": 0
+  },
+  "wrtds": {
+   "rmse": 0.27857687811334164,
+   "rmse_sd": 0.023845786998038992,
+   "medae": 0.1700797355636154,
+   "medae_sd": 0.014032119682865399,
+   "lmb_better_rmse_splits": 11
+  },
+  "tspec_ols": {
+   "rmse": 0.26198688723006647,
+   "rmse_sd": 0.02360900583165417,
+   "medae": 0.15488324413629714,
+   "medae_sd": 0.0073349209028792045,
+   "lmb_better_rmse_splits": 1
+  }
+ },
+ "Choptank": {
+  "lmb": {
+   "rmse": 0.38100763083529976,
+   "rmse_sd": 0.032272283287935424,
+   "medae": 0.19574310126839214,
+   "medae_sd": 0.02022908159292079,
+   "lmb_better_rmse_splits": null
+  },
+  "harm_lowess": {
+   "rmse": 0.3620429096013354,
+   "rmse_sd": 0.029231270594750485,
+   "medae": 0.19872079518083832,
+   "medae_sd": 0.015995903824893864,
+   "lmb_better_rmse_splits": 2
+  },
+  "harm_lowess_robust": {
+   "rmse": 0.36740334674093345,
+   "rmse_sd": 0.029917571623392127,
+   "medae": 0.17818971799771624,
+   "medae_sd": 0.016910616280084202,
+   "lmb_better_rmse_splits": 4
+  },
+  "stl_bin": {
+   "rmse": 0.37292604269683266,
+   "rmse_sd": 0.033111647988628694,
+   "medae": 0.19137513943081924,
+   "medae_sd": 0.02061147951555859,
+   "lmb_better_rmse_splits": 5
+  },
+  "wrtds": {
+   "rmse": 0.36262416633856887,
+   "rmse_sd": 0.026902653806755886,
+   "medae": 0.21083682520804511,
+   "medae_sd": 0.01400601287407744,
+   "lmb_better_rmse_splits": 2
+  },
+  "tspec_ols": {
+   "rmse": 0.3715489973587013,
+   "rmse_sd": 0.028189388123770726,
+   "medae": 0.20652210929972212,
+   "medae_sd": 0.01722170035148783,
+   "lmb_better_rmse_splits": 5
+  }
+ }
+}
