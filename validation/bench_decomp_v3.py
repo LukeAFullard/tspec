@@ -218,7 +218,11 @@ def syn_job(args):
     t, tr, se, yt, yo, cens = design(k, rng)
     out = {}
     for m in SYN_METHODS:
-        T, S = run_method(m, t, yt, yo, cens, t, True)
+        try:
+            T, S = run_method(m, t, yt, yo, cens, t, True)
+        except Exception:  # noqa: BLE001 - a failure is a result; recorded as NaN and counted
+            out[m] = (np.nan, np.nan, np.nan)
+            continue
         sig = T + S
         out[m] = (B.rmse(sig, tr + se), B.rmse(T, tr) if m not in ("WRTDS",) else np.nan,
                   B.rmse(S, se) if m not in ("WRTDS",) else np.nan)
@@ -257,7 +261,11 @@ def real_job(args):
     out = {}
     for m in REAL_METHODS:
         t1 = time.perf_counter()
-        T, S = run_method(m, tt, y[tr], y_half[tr], cens[tr], t[score], False)
+        try:
+            T, S = run_method(m, tt, y[tr], y_half[tr], cens[tr], t[score], False)
+        except Exception:  # noqa: BLE001
+            out[m] = (np.nan, np.nan, 1.0, time.perf_counter() - t1)
+            continue
         p = T + S
         ok = np.isfinite(p)
         out[m] = (float(np.sqrt(np.mean((p[ok] - y[score][ok]) ** 2))), float(np.median(np.abs(p[ok] - y[score][ok]))),
@@ -293,8 +301,9 @@ def main():
         with mp.get_context("fork").Pool(PROCS) as p:
             rows = p.map(syn_job, [(k, r) for r in range(NREP)])
         res["synthetic"][f"D{k:02d}"] = {m: np.array([r[m] for r in rows]).tolist() for m in SYN_METHODS}
-        means = {m: float(np.mean(np.array(res["synthetic"][f"D{k:02d}"][m])[:, 0])) for m in SYN_METHODS}
-        print(f"D{k:02d} " + " ".join(f"{m} {v:.4f}" for m, v in means.items()), flush=True)
+        arr = {m: np.array(res["synthetic"][f"D{k:02d}"][m])[:, 0] for m in SYN_METHODS}
+        print(f"D{k:02d} " + " ".join(f"{m} {np.nanmean(v):.4f}" + (f"(fail {np.isnan(v).sum()})" if np.isnan(v).any() else "")
+                                      for m, v in arr.items()), flush=True)
     recs = panel()
     jobs = [(k, s) for k in range(len(recs)) for s in range(20)]
     with mp.get_context("fork").Pool(PROCS) as p:
@@ -303,15 +312,17 @@ def main():
         rr = [r for r in rows if r[0] == k]
         res["real"][name] = {m: [r[2][m] for r in sorted(rr, key=lambda x: x[1])] for m in REAL_METHODS}
         res["real"][name]["_n"] = int(len(d))
-        means = {m: np.mean([x[0] for x in res["real"][name][m]]) for m in REAL_METHODS}
+        means = {m: np.nanmean([x[0] for x in res["real"][name][m]]) for m in REAL_METHODS}
         print(f"{name} n={len(d)} " + " ".join(f"{m} {v:.4f}" for m, v in means.items()), flush=True)
 
     # decisions
     syn_best = {}
     for dk, v in res["synthetic"].items():
-        means = {m: float(np.mean(np.array(v[m])[:, 0])) for m in SYN_METHODS}
+        means = {m: float(np.nanmean(np.array(v[m])[:, 0])) for m in SYN_METHODS}
+        fails = {m: int(np.isnan(np.array(v[m])[:, 0]).sum()) for m in SYN_METHODS}
         lo = min(means.values())
-        syn_best[dk] = dict(means=means, winner=min(means, key=means.get), hlr_best=bool(means["HLR"] <= 1.05 * lo))
+        syn_best[dk] = dict(means=means, failures=fails, winner=min(means, key=means.get),
+                            hlr_best=bool(means["HLR"] <= 1.05 * lo))
     n_syn = sum(x["hlr_best"] for x in syn_best.values())
     real_dec = {}
     lowest_counts = {m: 0 for m in REAL_METHODS}
@@ -319,9 +330,10 @@ def main():
     for name, v in res["real"].items():
         hl = [x[0] for x in v["HLR"]]
         comps = [m for m in REAL_METHODS if m != "HLR"]
-        tests = {m: nb_test([x[0] for x in v[m]], hl) for m in comps}
+        ok = [i for i in range(len(hl)) if all(np.isfinite(v[m][i][0]) for m in REAL_METHODS)]
+        tests = {m: nb_test([v[m][i][0] for i in ok], [hl[i] for i in ok]) for m in comps}
         padj = dict(zip(comps, holm([tests[m][1] for m in comps]), strict=True))
-        means = {m: float(np.mean([x[0] for x in v[m]])) for m in REAL_METHODS}
+        means = {m: float(np.nanmean([x[0] for x in v[m]])) for m in REAL_METHODS}
         better = [m for m in comps if padj[m] < 0.05 and tests[m][0] < 0]
         worse = [m for m in comps if padj[m] < 0.05 and tests[m][0] > 0]
         lowest_counts[min(means, key=means.get)] += 1
