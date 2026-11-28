@@ -14,7 +14,7 @@ Its main uses:
 
 **Hard constraints**
 - Do not change any existing MannKS default or result. The Seasonal Kendall test stays the recommended default for seasonal data. The new module is opt-in.
-- Do not substitute values for non-detects (no DL/2) anywhere in the new code.
+- Do not substitute values for non-detects (no DL/2) anywhere in the new code. All imputation of non-detects goes through the `ndimpute` package, applied to model residuals as specified in §4.6.
 - Dependencies: numpy and scipy only (pandas and matplotlib only where MannKS already uses them).
 - Follow MannKS's existing conventions. Before writing code, read the package and document in your plan how MannKS represents:
   - time (datetimes / decimal years);
@@ -43,6 +43,8 @@ The reference implementation is in §8. Treat it as the baseline your implementa
 res = mannks.decompose(
     t, y,                         # timestamps (datetime or decimal years), values
     censored=None,                # MannKS's usual censoring input (flags / "<DL" strings / DL column)
+    censored_method="parametric", # ndimpute method for residual imputation: "parametric" | "ros"
+    n_imputations=0,              # optional stochastic re-imputations when n_boot == 0
     transform="log",              # "log" (default for concentrations) or "none"
     n_harmonics="auto",           # 1..4 or "auto"
     trend_span_years=3.0,         # full width of the trend window; minimum allowed 2.0
@@ -118,16 +120,47 @@ repeat n_outer times (default 5), stop early if max |Δw| < 1e-3:
 ```
 With `robust=False`, run a single backfit with `w = 1`.
 
-### 4.6 Censored values (left-censored, possibly multiple detection limits)
-- **During fitting:** at each outer iteration, replace each censored `x_i` by its conditional expectation below its limit, given the current fit:
-  - `μ_i = trend_i + seasonal_i`;
-  - `σ = 1.4826 · MAD` of the detected remainders;
-  - `z = (ln DL_i − μ_i) / σ`;
-  - `x_i ← μ_i − σ · φ(z) / Φ(z)`.
+### 4.6 Censored values: use `ndimpute`, conditional on the fitted model
+Use the `ndimpute` package (`ndimpute.impute`) for every imputation of non-detects. Import it lazily, only when censored values are present, unless MannKS already depends on it. Never write a separate imputation routine and never substitute DL/2.
 
-  Start the first iteration with `x_i = ln DL_i − 0.5·σ0`, where σ0 is the MAD-based scale of the detected values. This is used only to fit the components.
-- **Output:** a censored observation stays censored. Its deseasonalised value is a censored value with limit `ln DL_i − seasonal_i` (on the original scale, `DL_i · exp(−seasonal_i)`), carrying its original censoring flag. Detected values become `x_i − seasonal_i`. Hand this to MannKS's existing multiple-detection-limit machinery (Akritas-Theil-Sen, censored Kendall).
-- Right-censored values: handle symmetrically if MannKS supports them; otherwise raise `NotImplementedError` with a clear message.
+**Why it must be applied to residuals, not to concentrations:** `ndimpute.impute` fits a single distribution to whatever it is given. Applied to the raw concentrations it ignores the trend and the seasonal cycle, so imputed non-detects are pulled toward the overall distribution. That flattens seasonality and trend exactly where the data are censored. Applying it to the residuals around the current trend + seasonal fit makes the imputation model-aware.
+
+**Input conversion:** map MannKS's censoring input to `ndimpute`'s convention:
+- `values` holds the detected value or the detection limit;
+- `status` is `-1` left-censored, `0` detected, `+1` right-censored;
+- multiple detection limits are simply different limit values.
+
+`ndimpute` also parses `"<0.5"` / `">10"` strings directly.
+
+**During fitting** (inside the outer loop of §4.5, before each backfitting pass):
+1. `mu = trend + seasonal` at the observation times, on the transformed scale.
+2. Residual-scale inputs:
+   - detected: `x_i − mu_i`;
+   - censored: limit `ln(DL_i) − mu_i` (or `DL_i − mu_i` with `transform="none"`), with the same status.
+3. Call:
+   ```python
+   df = ndimpute.impute(resid_values, status=status, method="parametric", dist="normal",
+                        impute_type="mean", random_state=random_state)
+   ```
+   `dist="normal"` is required, because residual limits can be negative. `impute_type="mean"` keeps the fit deterministic and lets the loop converge. Expose `censored_method` with `"parametric"` as the default and `"ros"` as the alternative.
+4. Set `x_i = mu_i + df["imputed_value"][i]` for censored points only, then run the backfitting pass. Detected values are never changed.
+
+**First iteration:** before any fit exists, impute marginally on the transformed scale, which only serves to start the loop:
+```python
+ndimpute.impute(x_with_limits, status=status, method="ros", dist="normal", impute_type="mean")
+```
+
+**Robustness weights:** censored points keep weight 1, and the bisquare scale `s` is computed from detected residuals only.
+
+**Diagnostics:** copy `df.attrs` (method, distribution, fit details) and any `ndimpute` warnings (e.g. imputations capped at their limit) into `diagnostics`. Warn if more than 50% of values are censored, and raise an error above 80%.
+
+**Output:** a censored observation stays censored. Its deseasonalised value is a censored value with limit `ln DL_i − seasonal_i` (on the original scale, `DL_i · exp(−seasonal_i)`), carrying its original status. Detected values become `x_i − seasonal_i`. Pass this to MannKS's existing multiple-detection-limit trend machinery (Akritas-Theil-Sen, censored Kendall). The imputed values are used **only** to estimate the components, never as data in a trend test.
+
+**Uncertainty from censoring:**
+- In the bootstrap (§4.9), each replicate re-imputes its censored residuals with `impute_type="stochastic"` and a replicate-specific seed derived from `random_state`. The bands therefore include imputation uncertainty.
+- With `n_boot = 0` and censored data, add an optional `n_imputations` argument (default 0, suggested 20). It refits with that many stochastic imputations and reports the spread of trend and seasonal as `*_imputation_sd`.
+
+**Right or mixed censoring:** the same scheme, since `ndimpute` handles status `+1`. The deseasonalised output is a right-censored value with the shifted limit.
 
 ### 4.7 Time-varying seasonal mode (`seasonal="time_varying"`)
 - Replace the global harmonic fit in §4.4 by **local harmonic fits**. At each target time τ, fit the harmonics by WLS to `x − trend`, with weights `w_i · tricube((t_i − τ)/H)` and `H = seasonal_window_years / 2`.
@@ -162,7 +195,9 @@ With `robust=False`, run a single backfit with `w = 1`.
 
 1. **Exact recovery:** noiseless linear trend plus two harmonics on irregular times. Components recovered to below 1e-6 (global, K=2).
 2. **Robustness:** 10% of points shifted by −8σ. The trend error with `robust=True` is at least 3× smaller than with `robust=False`, and the outliers get weight 0.
-3. **Censoring:** 30% left-censored with two detection limits.
+3. **Censoring:** 30% left-censored with two detection limits, and a case with a censored seasonal trough (non-detects concentrated in one season).
+   - Imputation goes through `ndimpute` on residuals. Imputed values never exceed their residual-scale limits.
+   - The fitted seasonal amplitude is within 10% of the fit to the uncensored truth. A marginal (concentration-scale) imputation would fail this check.
    - The output keeps censoring flags.
    - Deseasonalised limits equal `DL·exp(−seasonal)`.
    - A MannKS trend test runs on `deseasonalized_series()`.
@@ -250,7 +285,7 @@ def reference_fit(t, y, targets):
     return np.interp(targets, t, trend), harm(targets) @ beta[1:]   # trend, seasonal at targets
 ```
 
-Note that this reference applies robustness only inside the trend smoother and substitutes DL/2 for non-detects. The MannKS implementation fixes both (§4.5, §4.6), which is why §6A requires a no-regression check against it.
+Note that this reference applies robustness only inside the trend smoother and substitutes DL/2 for non-detects. The MannKS implementation fixes both: shared robustness weights (§4.5) and model-conditional imputation of non-detects with `ndimpute` (§4.6). That is why §6A requires a no-regression check against it.
 
 ## 9. Deliverables and order of work
 
