@@ -130,10 +130,11 @@ def cv(d, seed0):
                 medae_sd=float(np.std(ma)), rmse_splits=rm)
 
 
-out = {}
-for name, d, seed in [("Conowingo", C.conowingo(), 950_000), ("Choptank", B.choptank(), 920_000)]:
-    print(name, flush=True)
-    out[name] = cv(d, seed)
-    print(f"{name}: RobustSTL-CT RMSE {out[name]['rmse']:.4f} ± {out[name]['rmse_sd']:.4f}, "
-          f"median|err| {out[name]['medae']:.4f} ± {out[name]['medae_sd']:.4f}", flush=True)
-json.dump(out, open("p23_results.json", "w"), indent=1)
+if __name__ == "__main__":
+  out = {}
+  for name, d, seed in [("Conowingo", C.conowingo(), 950_000), ("Choptank", B.choptank(), 920_000)]:
+      print(name, flush=True)
+      out[name] = cv(d, seed)
+      print(f"{name}: RobustSTL-CT RMSE {out[name]['rmse']:.4f} ± {out[name]['rmse_sd']:.4f}, "
+            f"median|err| {out[name]['medae']:.4f} ± {out[name]['medae_sd']:.4f}", flush=True)
+  json.dump(out, open("p23_results.json", "w"), indent=1)
