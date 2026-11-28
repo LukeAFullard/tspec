@@ -1,0 +1,44 @@
+Conowingo
+  split 0: RMSE 0.2504
+  split 1: RMSE 0.3001
+  split 2: RMSE 0.2428
+  split 3: RMSE 0.3165
+  split 4: RMSE 0.2815
+  split 5: RMSE 0.2480
+  split 6: RMSE 0.2488
+  split 7: RMSE 0.2939
+  split 8: RMSE 0.2331
+  split 9: RMSE 0.2464
+  split 10: RMSE 0.2559
+  split 11: RMSE 0.2723
+  split 12: RMSE 0.2646
+  split 13: RMSE 0.2396
+  split 14: RMSE 0.2599
+  split 15: RMSE 0.2410
+  split 16: RMSE 0.2427
+  split 17: RMSE 0.2626
+  split 18: RMSE 0.2447
+  split 19: RMSE 0.2909
+Conowingo: RobustSTL-CT RMSE 0.2618 ± 0.0228, median|err| 0.1590 ± 0.0087
+Choptank
+  split 0: RMSE 0.3229
+  split 1: RMSE 0.4062
+  split 2: RMSE 0.3243
+  split 3: RMSE 0.3958
+  split 4: RMSE 0.3718
+  split 5: RMSE 0.4059
+  split 6: RMSE 0.4308
+  split 7: RMSE 0.3450
+  split 8: RMSE 0.3676
+  split 9: RMSE 0.3566
+  split 10: RMSE 0.3788
+  split 11: RMSE 0.3574
+  split 12: RMSE 0.3703
+  split 13: RMSE 0.3556
+  split 14: RMSE 0.3267
+  split 15: RMSE 0.3455
+  split 16: RMSE 0.3325
+  split 17: RMSE 0.3390
+  split 18: RMSE 0.3800
+  split 19: RMSE 0.3868
+Choptank: RobustSTL-CT RMSE 0.3650 ± 0.0294, median|err| 0.2012 ± 0.0162
